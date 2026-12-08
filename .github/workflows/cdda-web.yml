@@ -12,9 +12,9 @@ on:
         required: true  
         default: '0.I'  
   
-# Lets the build push the finished site to the gh-pages branch.  
+# Build and upload the PWA bundle without modifying the existing gh-pages deployment.  
 permissions:  
-  contents: write  
+  contents: read  
   
 env:  
   EMSCRIPTEN_VERSION: '3.1.51'  
@@ -58,6 +58,17 @@ jobs:
           sudo apt-get install -y ccache  
           ccache --version  
   
+      # emsdk's optional ccache package builds bundled dependencies with CMake.
+      # Pin CMake 3.x because CMake 4 rejects the legacy minimum-version
+      # compatibility setting used by the bundled zstd build.
+      - name: Set up compatible CMake
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: '3.31.x'
+
+      - name: Verify CMake version
+        run: cmake --version
+
       - name: Install Emscripten (clean)  
         run: |  
           cd ~  
@@ -135,17 +146,6 @@ jobs:
           path: web-output/  
           retention-days: 30  
   
-      - name: Deploy to GitHub Pages  
-        uses: peaceiris/actions-gh-pages@v3  
-        with:  
-          github_token: ${{ secrets.GITHUB_TOKEN }}  
-          publish_dir: ./web-output  
-          publish_branch: gh-pages  
-          force_orphan: true  
-          user_name: 'github-actions[bot]'  
-          user_email: 'github-actions[bot]@users.noreply.github.com'  
-          commit_message: 'Deploy CDDA Web ${{ steps.get_tag.outputs.tag }}'  
-  
       - name: Create deployment summary  
         run: |  
           echo "## CDDA WebAssembly Build Complete" >> $GITHUB_STEP_SUMMARY  
@@ -160,5 +160,4 @@ jobs:
           echo "### Build Artifacts" >> $GITHUB_STEP_SUMMARY  
           echo "- cdda-web-${{ steps.get_tag.outputs.tag }} (available for download)" >> $GITHUB_STEP_SUMMARY  
           echo "" >> $GITHUB_STEP_SUMMARY  
-          echo "### Deployment" >> $GITHUB_STEP_SUMMARY  
-          echo "Deployed to \`gh-pages\` branch - available at GitHub Pages" >> $GITHUB_STEP_SUMMARY
+          echo "This workflow uploads a downloadable artifact and does not modify GitHub Pages." >> $GITHUB_STEP_SUMMARY
