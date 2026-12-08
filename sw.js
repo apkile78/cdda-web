@@ -15,8 +15,19 @@ const scopeUrl = new URL(self.registration.scope);
 const precacheUrls = PRECACHE_FILES.map(path => new URL(path, scopeUrl).href);
 
 self.addEventListener('install', event => {
-  // addAll rejects the install if any required asset is missing or unavailable.
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(precacheUrls)));
+  // Fetch sequentially: the game data bundle can be large on ChromeOS devices.
+  // A failed download removes the partial cache and rejects installation.
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    try {
+      for (const url of precacheUrls) {
+        await cache.add(url);
+      }
+    } catch (error) {
+      await caches.delete(CACHE_NAME);
+      throw error;
+    }
+  })());
 });
 
 self.addEventListener('activate', event => {
