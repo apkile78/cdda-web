@@ -36,8 +36,13 @@ for file in "${CRITICAL_FILES[@]}"; do
   if [ ! -s "$OUTPUT_DIR/$file" ]; then
     echo "ERROR: Critical file $file is missing or empty"
     exit 1
-  fi
-done
+  fidone
+
+PNG_SIGNATURE="$(od -An -tx1 -N8 "$OUTPUT_DIR/icon.png" | tr -d ' \\n')"
+if [ "$PNG_SIGNATURE" != "89504e470d0a1a0a" ]; then
+  echo "ERROR: icon.png is not a valid PNG file"
+  exit 1
+fi
 
 grep -q 'rel="manifest"' "$OUTPUT_DIR/index.html" || { echo "ERROR: index.html does not reference the manifest"; exit 1; }
 grep -q 'serviceWorker.register' "$OUTPUT_DIR/index.html" || { echo "ERROR: index.html does not register the service worker"; exit 1; }
