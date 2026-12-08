@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Cataclysm DDA",
+  "short_name": "CDDA",
+  "description": "Cataclysm: Dark Days Ahead running in your browser.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#18221c",
+  "theme_color": "#283d30",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
