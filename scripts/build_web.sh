@@ -102,7 +102,7 @@ sed -i "s/__CACHE_VERSION__/$CACHE_VERSION/g" "$OUTPUT_ABS_PATH/sw.js"
 # Keep the visible error console injection unchanged.
 sed -i 's#<head>#<head><script src="error-overlay.js"></script>#' "$OUTPUT_ABS_PATH/index.html"
 # Register the combined worker and declare the installable PWA manifest.
-sed -i 's#<head>#<head><link rel="manifest" href="manifest.webmanifest"><script>if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js").catch(function (error) { console.error("Service worker registration failed:", error); }); }); }</script>#' "$OUTPUT_ABS_PATH/index.html"
+sed -i 's#<head>#<head><link rel="manifest" href="manifest.webmanifest"><script>if ("serviceWorker" in navigator) { if (!navigator.serviceWorker.controller) { navigator.serviceWorker.addEventListener("controllerchange", function () { window.location.reload(); }, { once: true }); } window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js").catch(function (error) { console.error("Service worker registration failed:", error); }); }); }</script>#' "$OUTPUT_ABS_PATH/index.html"
 
 echo "index.html post-processed (PWA + error overlay; cache version: $CACHE_VERSION)"
 echo "Build completed successfully!"
