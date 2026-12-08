@@ -23,6 +23,7 @@ env:
   BUILD_TILES: 'true'  
   BUILD_SOUND: 'true'  
   BUILD_LOCALIZATION: 'false'  
+  BUILD_OPTIMIZATION: 'O3-LTO'  
   
 jobs:  
   build:  
@@ -101,10 +102,10 @@ jobs:
         uses: actions/cache@v4  
         with:  
           path: ~/.ccache  
-          key: ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ github.run_id }}
+          key: ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_OPTIMIZATION }}-${{ github.run_id }}
           restore-keys: |
+            ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_OPTIMIZATION }}-
             ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-
-            ccache-${{ steps.get_tag.outputs.tag }}-
             ccache-
   
       # The source tree is keyed by the upstream release and reused by fetch_release.sh.
@@ -112,7 +113,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: cdda-source
-          key: cdda-source-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_TYPE }}-${{ env.BUILD_TILES }}-${{ env.BUILD_SOUND }}-v1
+          key: cdda-source-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_TYPE }}-${{ env.BUILD_TILES }}-${{ env.BUILD_SOUND }}-${{ env.BUILD_OPTIMIZATION }}-v1
   
       - name: Fetch CDDA release  
         run: |  
@@ -160,7 +161,8 @@ jobs:
           echo "**Tiles:** ${{ env.BUILD_TILES }}" >> $GITHUB_STEP_SUMMARY  
           echo "**Sound:** ${{ env.BUILD_SOUND }}" >> $GITHUB_STEP_SUMMARY  
           echo "**Localization:** ${{ env.BUILD_LOCALIZATION }}" >> $GITHUB_STEP_SUMMARY  
-          echo "**Emscripten:** ${{ env.EMSCRIPTEN_VERSION }}" >> $GITHUB_STEP_SUMMARY  
+          echo "**Emscripten:** ${{ env.EMSCRIPTEN_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Optimization:** ${{ env.BUILD_OPTIMIZATION }}" >> $GITHUB_STEP_SUMMARY  
           echo "" >> $GITHUB_STEP_SUMMARY  
           echo "### Build Artifacts" >> $GITHUB_STEP_SUMMARY  
           echo "- cdda-web-${{ steps.get_tag.outputs.tag }} (available for download)" >> $GITHUB_STEP_SUMMARY  
