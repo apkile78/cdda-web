@@ -39,6 +39,7 @@ cdda-web/
 ├── sw.js                           # Offline cache + cross-origin isolation worker
 ├── manifest.webmanifest             # PWA metadata
 ├── icon.png                        # 512×512 PWA icon
+├── icon-192.png                    # 192×192 PWA icon
 ├── error-overlay.js                 # In-browser error overlay
 ├── coi-serviceworker.min.js         # Legacy file; no longer registered
 └── README.md
