@@ -31,7 +31,7 @@ cat > "$OUTPUT_DIR/BUILD_INFO.json" << EOF
 EOF
 
 echo "Verifying critical game and PWA files..."
-CRITICAL_FILES=("cataclysm-tiles.js" "cataclysm-tiles.wasm" "cataclysm-tiles.data" "cataclysm-tiles.data.js" "index.html" "sw.js" "manifest.webmanifest" "icon.png" "error-overlay.js")
+CRITICAL_FILES=("cataclysm-tiles.js" "cataclysm-tiles.wasm" "cataclysm-tiles.data" "cataclysm-tiles.data.js" "index.html" "sw.js" "manifest.webmanifest" "icon.png" "icon-192.png" "error-overlay.js")
 for file in "${CRITICAL_FILES[@]}"; do
   if [ ! -s "$OUTPUT_DIR/$file" ]; then
     echo "ERROR: Critical file $file is missing or empty"
