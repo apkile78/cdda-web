@@ -60,7 +60,7 @@ mv "$EXTRACTED_DIR"/* .
 shopt -u dotglob
 rm -rf "$EXTRACTED_DIR"
 rm "cataclysm-dda-${BASE_TAG}.tar.gz"
-printf '%s\n' "$BASE_TAG" > "$SOURCE_MARKER"
+printf '%s\n' "$BASE_TAG" > .cdda-release-tag
 
 echo "Source fetched successfully to: $SOURCE_DIR"
 echo "Base release tag: $BASE_TAG"
