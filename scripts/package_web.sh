@@ -58,10 +58,11 @@ EOF
 
 # Verify critical files exist
 echo "Verifying critical files..."
-CRITICAL_FILES=("cataclysm-tiles.js" "cataclysm-tiles.wasm" "cataclysm-tiles.data" "cataclysm-tiles.data.js" "index.html")
+CRITICAL_FILES=("cataclysm-tiles.js" "cataclysm-tiles.wasm" "cataclysm-tiles.data" "cataclysm-tiles.data.js" "index.html" "sw.js" "manifest.webmanifest" "icon.png" "icon-192.png")
 for file in "${CRITICAL_FILES[@]}"; do
   if [ ! -f "$OUTPUT_DIR/$file" ]; then
-    echo "Warning: Critical file $file not found in web output directory"
+    echo "ERROR: Critical file $file not found in web output directory"
+    exit 1
   fi
 done
 
