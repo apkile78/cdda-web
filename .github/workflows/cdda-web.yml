@@ -62,7 +62,7 @@ jobs:
       # Pin CMake 3.x because newer CMake 4.x rejects the legacy minimum-version  
       # compatibility setting used by that package's bundled zstd build.  
       - name: Set up compatible CMake  
-        uses: jwlawson/actions-setup-cmake@0d6a7d16ba8b84c7e9b9b14e8eab1c63c5e54e2d  
+        uses: jwlawson/actions-setup-cmake@v2  
         with:  
           cmake-version: '3.31.x'  
       - name: Verify CMake version  
