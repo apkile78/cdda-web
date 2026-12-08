@@ -36,9 +36,10 @@ for file in "${CRITICAL_FILES[@]}"; do
   if [ ! -s "$OUTPUT_DIR/$file" ]; then
     echo "ERROR: Critical file $file is missing or empty"
     exit 1
-  fidone
+  fi
+done
 
-PNG_SIGNATURE="$(od -An -tx1 -N8 "$OUTPUT_DIR/icon.png" | tr -d ' \\n')"
+PNG_SIGNATURE="$(od -An -tx1 -N8 "$OUTPUT_DIR/icon.png" | tr -d '[:space:]')"
 if [ "$PNG_SIGNATURE" != "89504e470d0a1a0a" ]; then
   echo "ERROR: icon.png is not a valid PNG file"
   exit 1
