@@ -13,8 +13,7 @@ echo "Base CDDA release tag: $BASE_TAG"
 
 if [ "$BASE_TAG" = "latest" ]; then
   echo "Fetching latest stable Ito release tag..."
-  LATEST_TAG=$(git ls-remote --tags "https://github.com/${CDDA_REPO}.git" | grep -E 'refs/tags/0\.[A-Z]
- | sort -V | tail -n1 | sed 's#.*\/##')
+  LATEST_TAG=$(git ls-remote --tags "https://github.com/${CDDA_REPO}.git" | awk '$2 ~ /^refs\/tags\/0\.[A-Z]$/ { sub("refs/tags/", "", $2); print $2 }' | sort -V | tail -n1)
   if [ -z "$LATEST_TAG" ]; then
     echo "Error: Could not resolve the latest stable Ito tag."
     exit 1
