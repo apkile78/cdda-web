@@ -8,7 +8,8 @@ const PRECACHE_URLS = [
   "./cataclysm-tiles.data.js",
   "./error-overlay.js",
   "./manifest.webmanifest",
-  "./icon.png"
+  "./icon.png",
+  "./icon-192.png"
 ];
 
 function addIsolationHeaders(response) {
