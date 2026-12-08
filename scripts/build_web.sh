@@ -85,7 +85,7 @@ if [ ! -f "$OUTPUT_ABS_PATH/index.html" ]; then
   exit 1
 fi
 
-for asset in sw.js manifest.webmanifest icon.png error-overlay.js; do
+for asset in sw.js manifest.webmanifest icon.png icon-192.png error-overlay.js; do
   if [ ! -f "$REPO_ROOT/$asset" ]; then
     echo "ERROR: required PWA asset not found: $REPO_ROOT/$asset"
     exit 1
