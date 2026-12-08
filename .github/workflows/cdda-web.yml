@@ -101,7 +101,7 @@ jobs:
         uses: actions/cache@v4  
         with:  
           path: ~/.ccache  
-          key: ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ github.sha }}
+          key: ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ github.run_id }}
           restore-keys: |
             ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-
             ccache-${{ steps.get_tag.outputs.tag }}-
@@ -112,7 +112,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: cdda-source
-          key: cdda-source-${{ steps.get_tag.outputs.tag }}-v1
+          key: cdda-source-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_TYPE }}-${{ env.BUILD_TILES }}-${{ env.BUILD_SOUND }}-v1
   
       - name: Fetch CDDA release  
         run: |  
