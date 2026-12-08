@@ -105,6 +105,7 @@ jobs:
           
       - name: Build CDDA WebAssembly  
         env:  
+          BUILD_VERSION: ${{ steps.get_tag.outputs.tag }}  
           CCACHE: 1  
           CCACHE_DIR: /home/runner/.ccache  
           CCACHE_MAXSIZE: 5G  
