@@ -50,14 +50,36 @@ if [ ! -f "build-scripts/build-emscripten.sh" ]; then
   exit 1  
 fi  
   
-# Keep Clang's -O3 optimization, but disable LTO: Emscripten 3.1.51's
-# LTO link failed while processing its own libc.a bitcode archive.
-# A normal non-LTO WebAssembly link avoids that incompatible archive path.
+# The upstream 0.I Makefile defaults to -Os for Emscripten release builds.
+# Patch both compile and link optimization levels to -O3. LTO stays disabled:
+# Emscripten 3.1.51's LTO link failed while processing its libc.a bitcode archive.
+python3 - <<'PY'
+from pathlib import Path
+
+makefile = Path("Makefile")
+text = makefile.read_text()
+compile_old = "  else ifeq ($(NATIVE), emscripten)\n    OPTLEVEL = -Os\n"
+compile_new = "  else ifeq ($(NATIVE), emscripten)\n    OPTLEVEL = -O3\n"
+link_old = "  ifeq ($(RELEASE), 1)\n    # Release-mode Linker flags.\n    LDFLAGS += -Os\n"
+link_new = "  ifeq ($(RELEASE), 1)\n    # Release-mode Linker flags.\n    LDFLAGS += $(OPTLEVEL)\n"
+
+if text.count(compile_old) != 1:
+    raise SystemExit("Expected exactly one upstream Emscripten compile OPTLEVEL=-Os setting; refusing to patch an unknown Makefile.")
+if text.count(link_old) != 1:
+    raise SystemExit("Expected exactly one upstream Emscripten release linker -Os setting; refusing to patch an unknown Makefile.")
+
+text = text.replace(compile_old, compile_new, 1)
+text = text.replace(link_old, link_new, 1)
+makefile.write_text(text)
+print("Patched upstream Makefile: Emscripten compile and link optimization are both -O3.")
+PY
+
+# Keep LTO disabled; use Clang for the release build.
 export LTO=0
 export CLANG=1
 export GOLD=0
 
-echo "Compiling CDDA with Clang -O3 (without LTO; single-threaded game runtime)..."
+echo "Compiling CDDA with Clang -O3 (compile + link; LTO disabled)..."
 echo "Compiling cataclysm-tiles.js via build-scripts/build-emscripten.sh..."  
 bash build-scripts/build-emscripten.sh  
   
