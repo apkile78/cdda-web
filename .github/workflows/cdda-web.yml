@@ -1,67 +1,72 @@
-name: CDDA WebAssembly Build  
-  
-on:  
-  push:  
-    tags:  
-      - '0.*'  
-      - '0.*-build*'  
-  workflow_dispatch:  
-    inputs:  
-      release_tag:  
-        description: 'CDDA release tag to build (e.g., 0.I for stable Ito)'  
-        required: true  
-        default: '0.I'  
-  
-# Build and upload the PWA bundle without modifying the existing gh-pages deployment.  
-permissions:  
-  contents: read  
-  
-env:  
-  EMSCRIPTEN_VERSION: '3.1.51'  
-  CDDA_REPO: 'CleverRaven/cataclysm-dda'  
-  BUILD_TYPE: 'Release'  
-  BUILD_TILES: 'true'  
-  BUILD_SOUND: 'true'  
-  BUILD_LOCALIZATION: 'false'  
-  BUILD_OPTIMIZATION: 'O3'  
-  
-jobs:  
-  build:  
-    name: Build CDDA WebAssembly  
-    runs-on: ubuntu-latest  
-  
-    steps:  
-      - name: Checkout repository  
-        uses: actions/checkout@v4  
-        with:  
-          fetch-depth: 0  
-  
-      - name: Get release tag  
-        id: get_tag  
-        run: |  
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then  
-            if [ "${{ github.event.inputs.release_tag }}" = "latest" ]; then  
-              echo "Fetching latest stable Ito release tag..."  
-              TAG=$(git ls-remote --tags https://github.com/${{ env.CDDA_REPO }}.git | grep -E 'refs/tags/0\.[A-Z]$' | sed 's#.*/##' | sort -V | tail -n1)  
-              echo "tag=$TAG" >> $GITHUB_OUTPUT  
-            else  
-              echo "tag=${{ github.event.inputs.release_tag }}" >> $GITHUB_OUTPUT  
-            fi  
-          else  
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT  
-          fi  
-          echo "Building CDDA release: ${{ steps.get_tag.outputs.tag }}"  
-  
-      # Install the ccache program itself (the "photocopy machine").  
-      - name: Install ccache  
-        run: |  
-          sudo apt-get update  
-          sudo apt-get install -y ccache  
-          ccache --version  
-  
-      # emsdk's optional ccache package builds bundled dependencies with CMake.
-      # Pin CMake 3.x because CMake 4 rejects the legacy minimum-version
-      # compatibility setting used by the bundled zstd build.
+name: CDDA WebAssembly Build
+
+on:
+  push:
+    branches:
+      - web-build
+    tags:
+      - '0.*'
+      - '0.*-build*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'CDDA release tag to build (e.g., 0.I for stable Ito)'
+        required: true
+        default: '0.I'
+
+# Build the optimized PWA bundle and publish it through GitHub Pages Actions.
+# The gh-pages branch itself is not written or updated.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+env:
+  EMSCRIPTEN_VERSION: '3.1.51'
+  CDDA_REPO: 'CleverRaven/cataclysm-dda'
+  BUILD_TYPE: 'Release'
+  BUILD_TILES: 'true'
+  BUILD_SOUND: 'true'
+  BUILD_LOCALIZATION: 'false'
+  BUILD_OPTIMIZATION: 'O3'
+
+jobs:
+  build:
+    name: Build CDDA WebAssembly
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.get_tag.outputs.tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get release tag
+        id: get_tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ github.event.inputs.release_tag }}" = "latest" ]; then
+              echo "Fetching latest stable Ito release tag..."
+              TAG=$(git ls-remote --tags https://github.com/${{ env.CDDA_REPO }}.git | grep -E 'refs/tags/0\\.[A-Z]$' | sed 's#.*/##' | sort -V | tail -n1)
+              echo "tag=$TAG" >> $GITHUB_OUTPUT
+            else
+              echo "tag=${{ github.event.inputs.release_tag }}" >> $GITHUB_OUTPUT
+            fi
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          else
+            echo "tag=0.I" >> $GITHUB_OUTPUT
+          fi
+          echo "Building CDDA release: $(cat "$GITHUB_OUTPUT" | tail -n1)"
+
+      - name: Install ccache
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache
+          ccache --version
+
       - name: Set up compatible CMake
         uses: jwlawson/actions-setup-cmake@v2
         with:
@@ -70,8 +75,6 @@ jobs:
       - name: Verify CMake version
         run: cmake --version
 
-      # Cache the installed SDK as well as its downloaded toolchain packages.
-      # The cache key is versioned so a bad SDK cache can be invalidated easily.
       - name: Cache Emscripten SDK
         uses: actions/cache@v4
         with:
@@ -91,80 +94,83 @@ jobs:
           cd "$HOME/emsdk"
           ./emsdk install ${{ env.EMSCRIPTEN_VERSION }}
           ./emsdk activate ${{ env.EMSCRIPTEN_VERSION }}
-          # CDDA enables Emscripten's ccache integration when CCACHE=1.
           ./emsdk install ccache-git-emscripten-64bit
           source ./emsdk_env.sh
           emcc --version
-  
-      # Save/restore ccache's cache box between runs. This is what makes the  
-      # SECOND and later builds fast (first build is still full-length).  
-      - name: Cache ccache  
-        uses: actions/cache@v4  
-        with:  
-          path: ~/.ccache  
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
           key: ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_OPTIMIZATION }}-${{ github.run_id }}
           restore-keys: |
             ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_OPTIMIZATION }}-
             ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-
             ccache-
-  
-      # The source tree is keyed by the upstream release and reused by fetch_release.sh.
+
       - name: Cache CDDA source
         uses: actions/cache@v4
         with:
           path: cdda-source
           key: cdda-source-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_TYPE }}-${{ env.BUILD_TILES }}-${{ env.BUILD_SOUND }}-${{ env.BUILD_OPTIMIZATION }}-v1
-  
-      - name: Fetch CDDA release  
-        run: |  
-          chmod +x scripts/fetch_release.sh  
-          ./scripts/fetch_release.sh "${{ steps.get_tag.outputs.tag }}" 
-          
-      - name: Build CDDA WebAssembly  
-        env:  
-          CCACHE: 1  
-          CCACHE_DIR: /home/runner/.ccache  
-          CCACHE_MAXSIZE: 5G  
-        run: |  
-          source ~/emsdk/emsdk_env.sh  
-          # Show stats before so we can compare after the build.  
-          ccache --zero-stats || true  
-          chmod +x scripts/build_web.sh  
-          ./scripts/build_web.sh  
-          # On the 2nd+ build the "cache hit" number here should be high.  
-          ccache --show-stats || true  
-  
-      - name: Package web build  
-        run: |  
-          export BUILD_VERSION="${{ steps.get_tag.outputs.tag }}"  
-          export BUILD_TYPE="${{ env.BUILD_TYPE }}"  
-          export BUILD_TILES="${{ env.BUILD_TILES }}"  
-          export BUILD_SOUND="${{ env.BUILD_SOUND }}"  
-          export BUILD_LOCALIZATION="${{ env.BUILD_LOCALIZATION }}"  
-          export EMSCRIPTEN_VERSION="${{ env.EMSCRIPTEN_VERSION }}"  
-          chmod +x scripts/package_web.sh  
-          ./scripts/package_web.sh  
-  
-      - name: Upload build artifacts  
-        uses: actions/upload-artifact@v4  
-        with:  
-          name: cdda-web-${{ steps.get_tag.outputs.tag }}  
-          path: web-output/  
-          retention-days: 30  
-  
-      - name: Create deployment summary  
-        run: |  
-          echo "## CDDA WebAssembly Build Complete" >> $GITHUB_STEP_SUMMARY  
-          echo "" >> $GITHUB_STEP_SUMMARY  
-          echo "**Release Tag:** \`${{ steps.get_tag.outputs.tag }}\`" >> $GITHUB_STEP_SUMMARY  
-          echo "**Build Type:** ${{ env.BUILD_TYPE }}" >> $GITHUB_STEP_SUMMARY  
-          echo "**Tiles:** ${{ env.BUILD_TILES }}" >> $GITHUB_STEP_SUMMARY  
-          echo "**Sound:** ${{ env.BUILD_SOUND }}" >> $GITHUB_STEP_SUMMARY  
-          echo "**Localization:** ${{ env.BUILD_LOCALIZATION }}" >> $GITHUB_STEP_SUMMARY  
-          echo "**Emscripten:** ${{ env.EMSCRIPTEN_VERSION }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Optimization:** ${{ env.BUILD_OPTIMIZATION }}" >> $GITHUB_STEP_SUMMARY  
-          echo "" >> $GITHUB_STEP_SUMMARY  
-          echo "### Build Artifacts" >> $GITHUB_STEP_SUMMARY  
-          echo "- cdda-web-${{ steps.get_tag.outputs.tag }} (available for download)" >> $GITHUB_STEP_SUMMARY  
-          echo "" >> $GITHUB_STEP_SUMMARY  
-          echo "This workflow uploads a downloadable artifact and does not modify GitHub Pages." >> $GITHUB_STEP_SUMMARY
+
+      - name: Fetch CDDA release
+        run: |
+          chmod +x scripts/fetch_release.sh
+          ./scripts/fetch_release.sh "${{ steps.get_tag.outputs.tag }}"
+
+      - name: Build CDDA WebAssembly
+        env:
+          CCACHE: 1
+          CCACHE_DIR: /home/runner/.ccache
+          CCACHE_MAXSIZE: 5G
+        run: |
+          source ~/emsdk/emsdk_env.sh
+          ccache --zero-stats || true
+          chmod +x scripts/build_web.sh
+          ./scripts/build_web.sh
+          ccache --show-stats || true
+
+      - name: Package web build
+        run: |
+          export BUILD_VERSION="${{ steps.get_tag.outputs.tag }}"
+          export BUILD_TYPE="${{ env.BUILD_TYPE }}"
+          export BUILD_TILES="${{ env.BUILD_TILES }}"
+          export BUILD_SOUND="${{ env.BUILD_SOUND }}"
+          export BUILD_LOCALIZATION="${{ env.BUILD_LOCALIZATION }}"
+          export EMSCRIPTEN_VERSION="${{ env.EMSCRIPTEN_VERSION }}"
+          chmod +x scripts/package_web.sh
+          ./scripts/package_web.sh
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cdda-web-${{ steps.get_tag.outputs.tag }}
+          path: web-output/
+          retention-days: 30
+
+  deploy:
+    name: Deploy optimized build to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cdda-web-${{ needs.build.outputs.release_tag }}
+          path: web-output
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web-output
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
