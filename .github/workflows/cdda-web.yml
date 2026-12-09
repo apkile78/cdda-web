@@ -23,7 +23,7 @@ env:
   BUILD_TILES: 'true'  
   BUILD_SOUND: 'true'  
   BUILD_LOCALIZATION: 'false'  
-  BUILD_OPTIMIZATION: 'O3-LTO'  
+  BUILD_OPTIMIZATION: 'O3'  
   
 jobs:  
   build:  
