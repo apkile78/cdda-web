@@ -12,9 +12,9 @@ on:
         required: true  
         default: '0.I'  
   
-# Lets the build push the finished site to the gh-pages branch.  
+# Build and upload the PWA bundle without modifying the existing gh-pages deployment.  
 permissions:  
-  contents: write  
+  contents: read  
   
 env:  
   EMSCRIPTEN_VERSION: '3.1.51'  
@@ -23,6 +23,7 @@ env:
   BUILD_TILES: 'true'  
   BUILD_SOUND: 'true'  
   BUILD_LOCALIZATION: 'false'  
+  BUILD_OPTIMIZATION: 'O3-LTO'  
   
 jobs:  
   build:  
@@ -58,24 +59,42 @@ jobs:
           sudo apt-get install -y ccache  
           ccache --version  
   
-      - name: Install Emscripten (clean)  
-        run: |  
-          cd ~  
-          # Always start from a completely fresh emsdk. A half-restored or  
-          # partially-installed toolchain is what caused the recurring  
-          # "emcc ... os.execv FileNotFoundError" on the freetype/imgui ports.  
-          rm -rf emsdk  
-          git clone https://github.com/emscripten-core/emsdk.git  
-          cd emsdk  
-          ./emsdk install ${{ env.EMSCRIPTEN_VERSION }}  
-          ./emsdk activate ${{ env.EMSCRIPTEN_VERSION }}  
-          # CDDA's build turns on Emscripten's built-in ccache tool when  
-          # CCACHE=1. That tool must be installed here or the build dies at  
-          # "emsdk activate ccache-git-emscripten-64bit".  
-          ./emsdk install ccache-git-emscripten-64bit  
-          source ./emsdk_env.sh  
-          # Fail early (before the long compile) if the toolchain is broken.  
-          emcc --version  
+      # emsdk's optional ccache package builds bundled dependencies with CMake.
+      # Pin CMake 3.x because CMake 4 rejects the legacy minimum-version
+      # compatibility setting used by the bundled zstd build.
+      - name: Set up compatible CMake
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: '3.31.x'
+
+      - name: Verify CMake version
+        run: cmake --version
+
+      # Cache the installed SDK as well as its downloaded toolchain packages.
+      # The cache key is versioned so a bad SDK cache can be invalidated easily.
+      - name: Cache Emscripten SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-${{ env.EMSCRIPTEN_VERSION }}-ccache-v1
+
+      - name: Install or restore Emscripten
+        run: |
+          cd ~
+          if [ ! -x "$HOME/emsdk/upstream/emscripten/emcc" ]; then
+            echo "Emscripten SDK cache is missing or incomplete; installing cleanly."
+            rm -rf "$HOME/emsdk"
+            git clone https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          else
+            echo "Using cached Emscripten SDK."
+          fi
+          cd "$HOME/emsdk"
+          ./emsdk install ${{ env.EMSCRIPTEN_VERSION }}
+          ./emsdk activate ${{ env.EMSCRIPTEN_VERSION }}
+          # CDDA enables Emscripten's ccache integration when CCACHE=1.
+          ./emsdk install ccache-git-emscripten-64bit
+          source ./emsdk_env.sh
+          emcc --version
   
       # Save/restore ccache's cache box between runs. This is what makes the  
       # SECOND and later builds fast (first build is still full-length).  
@@ -83,20 +102,18 @@ jobs:
         uses: actions/cache@v4  
         with:  
           path: ~/.ccache  
-          key: ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}  
-          restore-keys: |  
-            ccache-${{ steps.get_tag.outputs.tag }}-  
-            ccache-  
+          key: ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_OPTIMIZATION }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_OPTIMIZATION }}-
+            ccache-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-
+            ccache-
   
-      - name: Cache build artifacts  
-        uses: actions/cache@v4  
-        with:  
-          path: |  
-            build-cache  
-            cdda-source  
-          key: cdda-build-${{ steps.get_tag.outputs.tag }}-${{ env.BUILD_TYPE }}-${{ env.BUILD_TILES }}-${{ env.BUILD_SOUND }}  
-          restore-keys: |  
-            cdda-build-${{ steps.get_tag.outputs.tag }}-  
+      # The source tree is keyed by the upstream release and reused by fetch_release.sh.
+      - name: Cache CDDA source
+        uses: actions/cache@v4
+        with:
+          path: cdda-source
+          key: cdda-source-${{ steps.get_tag.outputs.tag }}-${{ env.EMSCRIPTEN_VERSION }}-${{ env.BUILD_TYPE }}-${{ env.BUILD_TILES }}-${{ env.BUILD_SOUND }}-${{ env.BUILD_OPTIMIZATION }}-v1
   
       - name: Fetch CDDA release  
         run: |  
@@ -135,17 +152,6 @@ jobs:
           path: web-output/  
           retention-days: 30  
   
-      - name: Deploy to GitHub Pages  
-        uses: peaceiris/actions-gh-pages@v3  
-        with:  
-          github_token: ${{ secrets.GITHUB_TOKEN }}  
-          publish_dir: ./web-output  
-          publish_branch: gh-pages  
-          force_orphan: true  
-          user_name: 'github-actions[bot]'  
-          user_email: 'github-actions[bot]@users.noreply.github.com'  
-          commit_message: 'Deploy CDDA Web ${{ steps.get_tag.outputs.tag }}'  
-  
       - name: Create deployment summary  
         run: |  
           echo "## CDDA WebAssembly Build Complete" >> $GITHUB_STEP_SUMMARY  
@@ -155,10 +161,10 @@ jobs:
           echo "**Tiles:** ${{ env.BUILD_TILES }}" >> $GITHUB_STEP_SUMMARY  
           echo "**Sound:** ${{ env.BUILD_SOUND }}" >> $GITHUB_STEP_SUMMARY  
           echo "**Localization:** ${{ env.BUILD_LOCALIZATION }}" >> $GITHUB_STEP_SUMMARY  
-          echo "**Emscripten:** ${{ env.EMSCRIPTEN_VERSION }}" >> $GITHUB_STEP_SUMMARY  
+          echo "**Emscripten:** ${{ env.EMSCRIPTEN_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Optimization:** ${{ env.BUILD_OPTIMIZATION }}" >> $GITHUB_STEP_SUMMARY  
           echo "" >> $GITHUB_STEP_SUMMARY  
           echo "### Build Artifacts" >> $GITHUB_STEP_SUMMARY  
           echo "- cdda-web-${{ steps.get_tag.outputs.tag }} (available for download)" >> $GITHUB_STEP_SUMMARY  
           echo "" >> $GITHUB_STEP_SUMMARY  
-          echo "### Deployment" >> $GITHUB_STEP_SUMMARY  
-          echo "Deployed to \`gh-pages\` branch - available at GitHub Pages" >> $GITHUB_STEP_SUMMARY
+          echo "This workflow uploads a downloadable artifact and does not modify GitHub Pages." >> $GITHUB_STEP_SUMMARY

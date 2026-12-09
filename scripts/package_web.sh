@@ -2,49 +2,23 @@
 set -e
 
 OUTPUT_DIR="web-output"
-
 echo "Packaging web build for GitHub Pages deployment..."
-
-# Verify web output directory exists
 if [ ! -d "$OUTPUT_DIR" ]; then
-  echo "Error: web-output directory not found!"
+  echo "ERROR: web-output directory not found!"
   exit 1
 fi
 
-# NOTE: We deliberately do NOT copy a custom index.html here anymore.  
-# build-scripts/prepare-web.sh (run in build_web.sh) already copies CDDA's  
-# own official build-data/web/index.html into the output. That page loads  
-# cataclysm-tiles.data.js BEFORE cataclysm-tiles.js in the correct order -  
-# a custom page that skips loading .data.js will hang forever on load.
-
-# Create a nojekyll file to prevent GitHub Pages from processing
 touch "$OUTPUT_DIR/.nojekyll"
-
-# Create a simple README for the deployment
 cat > "$OUTPUT_DIR/README.md" << 'EOF'
 # CDDA WebAssembly Build
 
-This is the WebAssembly build of Cataclysm: Dark Days Ahead, deployed via GitHub Actions.
+This is the WebAssembly build of Cataclysm: Dark Days Ahead.
 
-## How to Play
-
-Simply open index.html in a modern web browser that supports WebAssembly.
-
-## Controls
-
-The game supports keyboard and mouse controls similar to the desktop version.
-
-## Build Information
-
-Built automatically via GitHub Actions from the CleverRaven/cataclysm-dda repository.
+Open index.html in a supported browser. After the first complete online load, the installed PWA can launch offline. See the repository README for details.
 EOF
 
-# Generate build info file
-if [ -f "BUILD_VERSION" ]; then
-  cp BUILD_VERSION "$OUTPUT_DIR/"
-fi
+if [ -f "BUILD_VERSION" ]; then cp BUILD_VERSION "$OUTPUT_DIR/"; fi
 
-# Create a manifest file with build information
 cat > "$OUTPUT_DIR/BUILD_INFO.json" << EOF
 {
   "build_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
@@ -56,19 +30,30 @@ cat > "$OUTPUT_DIR/BUILD_INFO.json" << EOF
 }
 EOF
 
-# Verify critical files exist
-echo "Verifying critical files..."
-CRITICAL_FILES=("cataclysm-tiles.js" "cataclysm-tiles.wasm" "cataclysm-tiles.data" "cataclysm-tiles.data.js" "index.html")
+echo "Verifying critical game and PWA files..."
+CRITICAL_FILES=("cataclysm-tiles.js" "cataclysm-tiles.wasm" "cataclysm-tiles.data" "cataclysm-tiles.data.js" "index.html" "sw.js" "manifest.webmanifest" "icon.png" "icon-192.png" "error-overlay.js")
 for file in "${CRITICAL_FILES[@]}"; do
-  if [ ! -f "$OUTPUT_DIR/$file" ]; then
-    echo "Warning: Critical file $file not found in web output directory"
+  if [ ! -s "$OUTPUT_DIR/$file" ]; then
+    echo "ERROR: Critical file $file is missing or empty"
+    exit 1
   fi
 done
 
-# Display directory structure
+PNG_SIGNATURE="$(od -An -tx1 -N8 "$OUTPUT_DIR/icon.png" | tr -d '[:space:]')"
+if [ "$PNG_SIGNATURE" != "89504e470d0a1a0a" ]; then
+  echo "ERROR: icon.png is not a valid PNG file"
+  exit 1
+fi
+
+grep -q 'rel="manifest"' "$OUTPUT_DIR/index.html" || { echo "ERROR: index.html does not reference the manifest"; exit 1; }
+grep -q 'serviceWorker.register' "$OUTPUT_DIR/index.html" || { echo "ERROR: index.html does not register the service worker"; exit 1; }
+if grep -q '__CACHE_VERSION__' "$OUTPUT_DIR/sw.js"; then
+  echo "ERROR: service worker cache version placeholder was not replaced"
+  exit 1
+fi
+
 echo "Web output directory structure:"
 ls -la "$OUTPUT_DIR/"
-
 echo "Packaging completed successfully!"
 echo "Web output directory: $OUTPUT_DIR"
 echo "Files ready for GitHub Pages deployment"
