@@ -79,6 +79,13 @@ export LTO=0
 export CLANG=1
 export GOLD=0
 
+# Optimization flags changed from -Os to -O3. Do not reuse a PCH produced
+# with the old flags: Clang rejects it because __OPTIMIZE_SIZE__ differs.
+if [ -d "pch" ]; then
+  echo "Removing stale precompiled headers before the -O3 build..."
+  find pch -type f -name '*.pch' -delete
+fi
+
 echo "Compiling CDDA with Clang -O3 (compile + link; LTO disabled)..."
 echo "Compiling cataclysm-tiles.js via build-scripts/build-emscripten.sh..."  
 bash build-scripts/build-emscripten.sh  
