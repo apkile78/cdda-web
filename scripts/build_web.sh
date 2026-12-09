@@ -50,15 +50,14 @@ if [ ! -f "build-scripts/build-emscripten.sh" ]; then
   exit 1  
 fi  
   
-# The upstream Emscripten release defaults to -Os. Use LLVM LTO so the
-# release compiler can optimize hot game code at -O3 across translation units.
-# GOLD=0 is required because the upstream Makefile otherwise selects GNU gold
-# for LTO, which is not the WebAssembly linker.
-export LTO=1
+# Keep Clang's -O3 optimization, but disable LTO: Emscripten 3.1.51's
+# LTO link failed while processing its own libc.a bitcode archive.
+# A normal non-LTO WebAssembly link avoids that incompatible archive path.
+export LTO=0
 export CLANG=1
 export GOLD=0
 
-echo "Compiling CDDA with LLVM LTO (-O3; single-threaded game runtime)..."
+echo "Compiling CDDA with Clang -O3 (without LTO; single-threaded game runtime)..."
 echo "Compiling cataclysm-tiles.js via build-scripts/build-emscripten.sh..."  
 bash build-scripts/build-emscripten.sh  
   
