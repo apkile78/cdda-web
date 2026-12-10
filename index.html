@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en-us">
-  <head><script src="error-overlay.js"></script><script src="coi-serviceworker.min.js"></script>
+  <head><link rel="manifest" href="manifest.webmanifest"><script>if ("serviceWorker" in navigator) { if (!navigator.serviceWorker.controller) { navigator.serviceWorker.addEventListener("controllerchange", function () { window.location.reload(); }, { once: true }); } window.addEventListener("load", function () { navigator.serviceWorker.register("./sw.js").catch(function (error) { console.error("Service worker registration failed:", error); }); }); }</script><script src="error-overlay.js"></script>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <meta
